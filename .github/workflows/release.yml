@@ -10,28 +10,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Get version
         id: version
-        uses: home-assistant/actions/helpers/version@master
+        uses: home-assistant/actions/helpers/version@9e9565e68f5a70d874202871f4c4064d23814235 # master, 2026-12-22
 
       # The version helper reports the tag verbatim ("v3.1.4"), while
       # manifest.json carries a bare semver ("3.1.4"). Normalise once so the
       # check below and the manifest rewrite both use the same form.
+      # Tag-derived values travel through env, never interpolated into run:.
       - name: "Resolve version"
         id: resolved
+        env:
+          RAW_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          RAW="${{ steps.version.outputs.version }}"
-          echo "version=${RAW#v}" >> "$GITHUB_OUTPUT"
+          echo "version=${RAW_VERSION#v}" >> "$GITHUB_OUTPUT"
 
       # HACS installs this repository from source, not from the release asset,
       # so the committed manifest version is what users actually see. Fail the
       # release rather than shipping a version that disagrees with the tag.
       - name: "Check manifest version matches the tag"
+        env:
+          TAG_VERSION: ${{ steps.resolved.outputs.version }}
         run: |
           MANIFEST_VERSION=$(python3 -c "import json;print(json.load(open('custom_components/pgnig_gas_sensor/manifest.json'))['version'])")
-          TAG_VERSION="${{ steps.resolved.outputs.version }}"
           if [ "$MANIFEST_VERSION" != "$TAG_VERSION" ]; then
             echo "::error::manifest.json says $MANIFEST_VERSION but the release tag is $TAG_VERSION."
             echo "::error::Bump \"version\" in custom_components/pgnig_gas_sensor/manifest.json to $TAG_VERSION and re-run the release."
@@ -40,15 +43,16 @@ jobs:
           echo "manifest.json version $MANIFEST_VERSION matches tag $TAG_VERSION"
 
       - name: "Set manifest version number"
+        env:
+          VERSION: ${{ steps.resolved.outputs.version }}
         run: |
-          python3 ${{ github.workspace }}/.github/scripts/update_hacs_manifest.py --version ${{ steps.resolved.outputs.version }}
-
+          python3 "$GITHUB_WORKSPACE/.github/scripts/update_hacs_manifest.py" --version "$VERSION"
       - name: Create zip
         run: |
           cd custom_components/pgnig_gas_sensor
           zip pgnig_gas_sensor.zip -r ./
       - name: Upload zip to release
-        uses: svenstaro/upload-release-action@v1-release
+        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2.11.5
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           file: ./custom_components/pgnig_gas_sensor/pgnig_gas_sensor.zip

@@ -13,11 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - name: Create Release
-        uses: release-drafter/release-drafter@v5
+        uses: release-drafter/release-drafter@7a4f0c1262c336716b1d9484a45517e9a287431e # v5.9.0
         with:
           disable-releaser: github.ref != 'refs/heads/main'
         env:
